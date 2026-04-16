@@ -1,4 +1,20 @@
 services:
+  rabbit:
+    image: rabbitmq:4.0-management
+    hostname: rabbitmq
+    ports:
+      - 5672:5672
+      - 15672:15672
+    healthcheck:
+      test: rabbitmq-diagnostics check_port_connectivity
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    extends:
+      file: common-config.yml
+      service: network-deploy-service
+
   accountsdb:
     container_name: accountsdb
     ports:
@@ -29,7 +45,7 @@ services:
       service: microservice-db-config
 
   configserver:
-    image: "mangalpsingh007/configserver:v1"
+    image: "mangalpsingh007/configserver:v2"
     container_name: configserver-ms
     ports:
       - "8071:8071"
@@ -44,7 +60,7 @@ services:
       service: microservice-base-config
 
   accounts:
-    image: "mangalpsingh007/accounts:v1"
+    image: "mangalpsingh007/accounts:v2"
     container_name: accounts-ms
     ports:
       - "8080:8080"
@@ -58,7 +74,7 @@ services:
       service: microservice-configserver-config
 
   loans:
-    image: "mangalpsingh007/loans:v1"
+    image: "mangalpsingh007/loans:v2"
     container_name: loans-ms
     ports:
       - "8090:8090"
@@ -72,7 +88,7 @@ services:
       service: microservice-configserver-config
 
   cards:
-    image: "mangalpsingh007/cards:v1"
+    image: "mangalpsingh007/cards:v2"
     container_name: cards-ms
     ports:
       - "9000:9000"
@@ -84,6 +100,35 @@ services:
     extends:
       file: common-config.yml
       service: microservice-configserver-config
+  message:
+    image: "mangalpsingh007/message:v2"
+    container_name: message-ms
+    depends_on:
+      rabbit:
+        condition: service_healthy
+    environment:
+      SPRING_RABBITMQ_HOST: "rabbit"
+    extends:
+      file: common-config.yml
+      service: network-deploy-service
+
+  gatewayserver:
+    image: "mangalpsingh007/gatewayserver:v2"
+    container_name: gatewayserver-ms
+    ports:
+      - "8072:8072"
+    depends_on:
+      accounts:
+        condition: service_healthy
+      loans:
+        condition: service_healthy
+      cards:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_NAME: "gatewayserver"
+    extends:
+      file: common-config.yml
+      service: microservice-eureka-config
 
 networks:
   eazybank:

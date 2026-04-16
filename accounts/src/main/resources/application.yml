@@ -4,7 +4,7 @@ spring:
   application:
     name: "accounts"
   profiles:
-    active: "prod"
+    active: "default"
   datasource:
     url: jdbc:mysql://localhost:3306/accountsdb
     username: root
@@ -20,7 +20,21 @@ spring:
     openfeign:
       circuitbreaker:
         enabled: true
-
+    function:
+      definition: updateCommunication
+    stream:
+      bindings:
+        updateCommunication-in-0:
+          destination: communication-sent
+          group: ${spring.application.name}
+        sendCommunication-out-0:
+          destination: send-communication
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    connection-timeout: 10s
 
 management:
   endpoints:
@@ -56,6 +70,8 @@ info:
     name: "accounts"
     description: "Bank Account Application"
     version: "1.0.0"
+build:
+  version: "0.0.1-SNAPSHOT"
 logging:
   level:
     com:

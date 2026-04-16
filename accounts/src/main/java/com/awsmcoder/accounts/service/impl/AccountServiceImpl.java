@@ -2,6 +2,7 @@ package com.awsmcoder.accounts.service.impl;
 
 import com.awsmcoder.accounts.Constants.AccountsConstants;
 import com.awsmcoder.accounts.dto.AccountsDto;
+import com.awsmcoder.accounts.dto.AccountsMsgDto;
 import com.awsmcoder.accounts.dto.CustomerDto;
 import com.awsmcoder.accounts.entity.Accounts;
 import com.awsmcoder.accounts.entity.Customer;
@@ -13,10 +14,12 @@ import com.awsmcoder.accounts.repository.AccountsRepository;
 import com.awsmcoder.accounts.repository.CustomerRepository;
 import com.awsmcoder.accounts.service.IAccountService;
 import lombok.AllArgsConstructor;
+import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 import java.util.Random;
+import java.util.logging.Logger;
 
 @Service
 @AllArgsConstructor
@@ -24,6 +27,9 @@ public class AccountServiceImpl implements IAccountService {
 
     private AccountsRepository accountsRepository;
     private CustomerRepository customerRepository;
+    private final StreamBridge streamBridge;
+    private static final Logger logger = Logger.getLogger(AccountServiceImpl.class.getName());
+
 
     /**
      * @param customerDto - CustomerDto Object
@@ -37,7 +43,14 @@ public class AccountServiceImpl implements IAccountService {
                     +customerDto.getMobileNumber());
         }
         Customer savedCustomer = customerRepository.save(customer);
-        accountsRepository.save(createNewAccount(savedCustomer));
+        Accounts savedAccounts = accountsRepository.save(createNewAccount(savedCustomer));
+        sendCommunication(savedAccounts,savedCustomer);
+    }
+    private void sendCommunication(Accounts account,Customer customer){
+        var accountsMsgDto = new AccountsMsgDto(account.getAccountNumber(),customer.getName(),customer.getEmail(),customer.getMobileNumber());
+        logger.info("Sending Communication to Customer details :"+accountsMsgDto.toString());
+        var result = streamBridge.send("sendCommunication-out-0",accountsMsgDto);
+        logger.info("Is the communication request successfully processed?:"+result);
     }
 
     /**
@@ -110,6 +123,20 @@ public class AccountServiceImpl implements IAccountService {
         accountsRepository.deleteByCustomerId(customer.getCustomerId());
         customerRepository.deleteById(customer.getCustomerId());
         return true;
+    }
+
+    @Override
+    public boolean updateCommunicationStatus(Long accountNumber) {
+        boolean isUpdated = false;
+        if(accountNumber !=null ){
+            Accounts accounts = accountsRepository.findById(accountNumber).orElseThrow(
+                    () -> new ResourceNotFoundException("Account", "AccountNumber", accountNumber.toString())
+            );
+            accounts.setCommunicationSw(true);
+            accountsRepository.save(accounts);
+            isUpdated = true;
+        }
+        return isUpdated;
     }
 
 }

@@ -29,8 +29,10 @@ public class CustomerDetailsDto {
 
     @Schema(description = "Accounts details of Customer")
     private AccountsDto accountsDto;
+
     @Schema(description = "CARDS details of Customer")
     private CardsDto cardsDto;
+
     @Schema(description = "LOANS details of Customer")
     private LoansDto loansDto;
 }
